@@ -1,0 +1,857 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>AI CyberShield — Real-Time Threat Dashboard</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link href="https://fonts.googleapis.com/css2?family=Share+Tech+Mono&family=Rajdhani:wght@300;400;600;700&family=Orbitron:wght@400;700;900&display=swap" rel="stylesheet" />
+  <style>
+    /* ── CSS VARIABLES ─────────────────────────────────────────── */
+    :root {
+      --bg-void:      #030609;
+      --bg-deep:      #060d14;
+      --bg-panel:     #091520;
+      --bg-card:      #0c1e2e;
+      --border:       #0d2d42;
+      --border-glow:  #0a7fa4;
+      --accent-cyan:  #00d4ff;
+      --accent-green: #00ff88;
+      --accent-red:   #ff2d55;
+      --accent-amber: #ffaa00;
+      --accent-blue:  #2d7fff;
+      --text-primary: #c8e6f0;
+      --text-dim:     #4a7a8a;
+      --text-bright:  #ffffff;
+      --font-head:    'Orbitron', monospace;
+      --font-mono:    'Share Tech Mono', monospace;
+      --font-body:    'Rajdhani', sans-serif;
+      --glow-cyan:    0 0 20px rgba(0,212,255,0.35);
+      --glow-red:     0 0 20px rgba(255,45,85,0.4);
+      --glow-green:   0 0 20px rgba(0,255,136,0.35);
+    }
+
+    /* ── RESET & BASE ──────────────────────────────────────────── */
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      background: var(--bg-void);
+      color: var(--text-primary);
+      font-family: var(--font-body);
+      min-height: 100vh;
+      overflow-x: hidden;
+    }
+
+    /* ── SCANLINE OVERLAY ──────────────────────────────────────── */
+    body::before {
+      content: '';
+      position: fixed; inset: 0;
+      background: repeating-linear-gradient(
+        0deg,
+        transparent,
+        transparent 2px,
+        rgba(0,212,255,0.012) 2px,
+        rgba(0,212,255,0.012) 4px
+      );
+      pointer-events: none;
+      z-index: 9999;
+    }
+
+    /* ── GRID BACKGROUND ───────────────────────────────────────── */
+    body::after {
+      content: '';
+      position: fixed; inset: 0;
+      background-image:
+        linear-gradient(rgba(0,212,255,0.04) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(0,212,255,0.04) 1px, transparent 1px);
+      background-size: 40px 40px;
+      pointer-events: none;
+      z-index: 0;
+    }
+
+    /* ── HEADER ────────────────────────────────────────────────── */
+    header {
+      position: relative; z-index: 10;
+      padding: 20px 32px;
+      border-bottom: 1px solid var(--border);
+      background: linear-gradient(180deg, rgba(0,212,255,0.06) 0%, transparent 100%);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 12px;
+    }
+
+    .logo-area {
+      display: flex; align-items: center; gap: 16px;
+    }
+
+    .shield-icon {
+      width: 44px; height: 44px;
+      border: 2px solid var(--accent-cyan);
+      border-radius: 8px;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 22px;
+      box-shadow: var(--glow-cyan);
+      animation: pulse-border 2s ease-in-out infinite;
+    }
+
+    @keyframes pulse-border {
+      0%, 100% { box-shadow: var(--glow-cyan); }
+      50%       { box-shadow: 0 0 35px rgba(0,212,255,0.6); }
+    }
+
+    h1 {
+      font-family: var(--font-head);
+      font-size: clamp(14px, 2.5vw, 20px);
+      font-weight: 900;
+      color: var(--accent-cyan);
+      letter-spacing: 2px;
+      text-shadow: var(--glow-cyan);
+    }
+
+    .subtitle {
+      font-family: var(--font-mono);
+      font-size: 11px;
+      color: var(--text-dim);
+      letter-spacing: 3px;
+      text-transform: uppercase;
+    }
+
+    .status-bar {
+      display: flex; align-items: center; gap: 20px;
+      font-family: var(--font-mono);
+      font-size: 12px;
+    }
+
+    .live-dot {
+      width: 8px; height: 8px;
+      border-radius: 50%;
+      background: var(--accent-green);
+      box-shadow: var(--glow-green);
+      animation: blink 1.2s ease-in-out infinite;
+    }
+
+    @keyframes blink {
+      0%, 100% { opacity: 1; }
+      50%       { opacity: 0.2; }
+    }
+
+    #clock {
+      color: var(--text-dim);
+      font-size: 11px;
+    }
+
+    /* ── MAIN LAYOUT ───────────────────────────────────────────── */
+    main {
+      position: relative; z-index: 5;
+      padding: 24px 32px;
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      grid-template-rows: auto auto auto;
+      gap: 20px;
+      max-width: 1440px;
+      margin: 0 auto;
+    }
+
+    /* ── STAT CARDS ROW ────────────────────────────────────────── */
+    .stats-row {
+      grid-column: 1 / -1;
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 16px;
+    }
+
+    .stat-card {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 20px;
+      position: relative;
+      overflow: hidden;
+      transition: border-color 0.3s;
+    }
+
+    .stat-card::before {
+      content: '';
+      position: absolute;
+      top: 0; left: 0; right: 0;
+      height: 2px;
+    }
+
+    .stat-card.cyan::before  { background: var(--accent-cyan);  box-shadow: var(--glow-cyan); }
+    .stat-card.green::before { background: var(--accent-green); box-shadow: var(--glow-green); }
+    .stat-card.red::before   { background: var(--accent-red);   box-shadow: var(--glow-red); }
+    .stat-card.amber::before { background: var(--accent-amber); }
+
+    .stat-label {
+      font-family: var(--font-mono);
+      font-size: 10px;
+      color: var(--text-dim);
+      letter-spacing: 2px;
+      text-transform: uppercase;
+      margin-bottom: 8px;
+    }
+
+    .stat-value {
+      font-family: var(--font-head);
+      font-size: 36px;
+      font-weight: 700;
+      line-height: 1;
+      margin-bottom: 4px;
+    }
+
+    .stat-card.cyan  .stat-value { color: var(--accent-cyan); }
+    .stat-card.green .stat-value { color: var(--accent-green); }
+    .stat-card.red   .stat-value { color: var(--accent-red); }
+    .stat-card.amber .stat-value { color: var(--accent-amber); }
+
+    .stat-sub {
+      font-family: var(--font-mono);
+      font-size: 11px;
+      color: var(--text-dim);
+    }
+
+    /* ── PANEL ─────────────────────────────────────────────────── */
+    .panel {
+      background: var(--bg-panel);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      overflow: hidden;
+    }
+
+    .panel-header {
+      background: var(--bg-card);
+      border-bottom: 1px solid var(--border);
+      padding: 14px 20px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    .panel-title {
+      font-family: var(--font-head);
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--accent-cyan);
+      letter-spacing: 2px;
+    }
+
+    .panel-badge {
+      font-family: var(--font-mono);
+      font-size: 10px;
+      padding: 3px 8px;
+      border-radius: 4px;
+      border: 1px solid var(--border-glow);
+      color: var(--accent-cyan);
+      background: rgba(0,212,255,0.07);
+    }
+
+    .panel-body { padding: 20px; }
+
+    /* ── DETECT FORM ───────────────────────────────────────────── */
+    #detect-panel { grid-column: 1; }
+
+    .field-group {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 12px;
+      margin-bottom: 12px;
+    }
+
+    .field {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .field.full { grid-column: 1 / -1; }
+
+    label {
+      font-family: var(--font-mono);
+      font-size: 10px;
+      color: var(--text-dim);
+      letter-spacing: 2px;
+      text-transform: uppercase;
+    }
+
+    input, select {
+      background: var(--bg-deep);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      color: var(--text-primary);
+      font-family: var(--font-mono);
+      font-size: 14px;
+      padding: 10px 14px;
+      outline: none;
+      transition: border-color 0.2s, box-shadow 0.2s;
+      width: 100%;
+    }
+
+    input:focus, select:focus {
+      border-color: var(--border-glow);
+      box-shadow: 0 0 12px rgba(0,212,255,0.15);
+    }
+
+    select option { background: var(--bg-deep); }
+
+    .btn-detect {
+      width: 100%;
+      background: linear-gradient(135deg, #004d6b, #006d96);
+      border: 1px solid var(--accent-cyan);
+      border-radius: 8px;
+      color: var(--accent-cyan);
+      font-family: var(--font-head);
+      font-size: 13px;
+      font-weight: 700;
+      letter-spacing: 3px;
+      padding: 14px;
+      cursor: pointer;
+      transition: all 0.2s;
+      margin-top: 8px;
+      text-transform: uppercase;
+      box-shadow: var(--glow-cyan);
+    }
+
+    .btn-detect:hover {
+      background: linear-gradient(135deg, #006d96, #0092c4);
+      transform: translateY(-1px);
+      box-shadow: 0 0 30px rgba(0,212,255,0.5);
+    }
+
+    .btn-detect:active { transform: translateY(0); }
+
+    .btn-detect.loading {
+      opacity: 0.7;
+      cursor: not-allowed;
+      animation: pulse-btn 1s ease-in-out infinite;
+    }
+
+    @keyframes pulse-btn {
+      0%, 100% { opacity: 0.7; }
+      50%       { opacity: 0.4; }
+    }
+
+    /* ── RESULT BOX ────────────────────────────────────────────── */
+    #result-box {
+      margin-top: 16px;
+      border-radius: 8px;
+      padding: 16px;
+      border: 1px solid transparent;
+      display: none;
+      animation: slide-in 0.3s ease;
+    }
+
+    @keyframes slide-in {
+      from { opacity: 0; transform: translateY(8px); }
+      to   { opacity: 1; transform: translateY(0); }
+    }
+
+    #result-box.normal {
+      background: rgba(0,255,136,0.05);
+      border-color: rgba(0,255,136,0.3);
+    }
+
+    #result-box.attack {
+      background: rgba(255,45,85,0.07);
+      border-color: rgba(255,45,85,0.4);
+      animation: slide-in 0.3s ease, flash-red 0.5s ease;
+    }
+
+    @keyframes flash-red {
+      0%, 100% { background: rgba(255,45,85,0.07); }
+      30%       { background: rgba(255,45,85,0.18); }
+    }
+
+    .result-badge {
+      font-family: var(--font-head);
+      font-size: 16px;
+      font-weight: 900;
+      margin-bottom: 8px;
+    }
+
+    .result-badge.normal { color: var(--accent-green); text-shadow: var(--glow-green); }
+    .result-badge.attack { color: var(--accent-red);   text-shadow: var(--glow-red); }
+
+    .result-detail {
+      font-family: var(--font-mono);
+      font-size: 12px;
+      color: var(--text-dim);
+      line-height: 1.8;
+    }
+
+    .result-alert {
+      margin-top: 10px;
+      font-family: var(--font-mono);
+      font-size: 11px;
+      color: var(--text-primary);
+      border-left: 2px solid currentColor;
+      padding-left: 10px;
+      line-height: 1.6;
+    }
+
+    .result-alert.attack { border-color: var(--accent-red);   color: #ffb3c0; }
+    .result-alert.normal { border-color: var(--accent-green); color: #a0ffd0; }
+
+    /* ── LIVE LOG FEED ─────────────────────────────────────────── */
+    #log-panel { grid-column: 2; }
+
+    #log-list {
+      height: 360px;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    #log-list::-webkit-scrollbar { width: 4px; }
+    #log-list::-webkit-scrollbar-thumb { background: var(--border-glow); border-radius: 2px; }
+
+    .log-entry {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-left: 3px solid transparent;
+      border-radius: 6px;
+      padding: 10px 14px;
+      display: flex;
+      align-items: flex-start;
+      gap: 12px;
+      animation: log-appear 0.25s ease;
+    }
+
+    @keyframes log-appear {
+      from { opacity: 0; transform: translateX(10px); }
+      to   { opacity: 1; transform: translateX(0); }
+    }
+
+    .log-entry.BLOCKED         { border-left-color: var(--accent-red);   background: rgba(255,45,85,0.04); }
+    .log-entry.ALLOWED         { border-left-color: var(--accent-green); }
+    .log-entry.BLOCKED_PREEMPTIVE { border-left-color: var(--accent-amber); }
+
+    .log-action {
+      font-family: var(--font-mono);
+      font-size: 10px;
+      font-weight: 700;
+      padding: 2px 7px;
+      border-radius: 3px;
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+
+    .log-entry.BLOCKED .log-action         { background: rgba(255,45,85,0.2);   color: var(--accent-red); }
+    .log-entry.ALLOWED .log-action         { background: rgba(0,255,136,0.12);  color: var(--accent-green); }
+    .log-entry.BLOCKED_PREEMPTIVE .log-action { background: rgba(255,170,0,0.15); color: var(--accent-amber); }
+
+    .log-text {
+      flex: 1;
+      font-family: var(--font-mono);
+      font-size: 11px;
+      color: var(--text-dim);
+      line-height: 1.5;
+    }
+
+    .log-ip   { color: var(--accent-cyan); font-weight: bold; }
+    .log-time { font-size: 10px; color: var(--text-dim); opacity: 0.7; }
+
+    .log-empty {
+      text-align: center;
+      color: var(--text-dim);
+      font-family: var(--font-mono);
+      font-size: 12px;
+      padding: 40px;
+    }
+
+    /* ── BLACKLIST TABLE ───────────────────────────────────────── */
+    #blacklist-panel { grid-column: 1 / -1; }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+    }
+
+    th {
+      font-family: var(--font-mono);
+      font-size: 10px;
+      color: var(--text-dim);
+      letter-spacing: 2px;
+      text-transform: uppercase;
+      text-align: left;
+      padding: 10px 14px;
+      border-bottom: 1px solid var(--border);
+      background: var(--bg-card);
+    }
+
+    td {
+      font-family: var(--font-mono);
+      font-size: 12px;
+      color: var(--text-primary);
+      padding: 10px 14px;
+      border-bottom: 1px solid rgba(13,45,66,0.6);
+    }
+
+    tr:hover td { background: rgba(0,212,255,0.03); }
+
+    .btn-unblock {
+      background: transparent;
+      border: 1px solid var(--accent-amber);
+      color: var(--accent-amber);
+      font-family: var(--font-mono);
+      font-size: 10px;
+      padding: 4px 10px;
+      border-radius: 4px;
+      cursor: pointer;
+      transition: all 0.2s;
+      letter-spacing: 1px;
+    }
+
+    .btn-unblock:hover {
+      background: rgba(255,170,0,0.12);
+    }
+
+    .severity-badge {
+      font-family: var(--font-mono);
+      font-size: 10px;
+      padding: 2px 8px;
+      border-radius: 3px;
+    }
+
+    .severity-badge.CRITICAL { background: rgba(255,45,85,0.2);   color: var(--accent-red); }
+    .severity-badge.HIGH     { background: rgba(255,45,85,0.12);   color: #ff7799; }
+    .severity-badge.MEDIUM   { background: rgba(255,170,0,0.12);   color: var(--accent-amber); }
+    .severity-badge.LOW      { background: rgba(0,212,255,0.08);   color: var(--text-dim); }
+
+    #blacklist-empty {
+      text-align: center;
+      font-family: var(--font-mono);
+      font-size: 12px;
+      color: var(--text-dim);
+      padding: 30px;
+    }
+
+    /* ── RESPONSIVE ────────────────────────────────────────────── */
+    @media (max-width: 900px) {
+      main { grid-template-columns: 1fr; }
+      .stats-row { grid-template-columns: 1fr 1fr; }
+      #detect-panel, #log-panel, #blacklist-panel { grid-column: 1; }
+    }
+
+    @media (max-width: 520px) {
+      main { padding: 16px; }
+      .stats-row { grid-template-columns: 1fr 1fr; }
+      header { padding: 16px; }
+      h1 { font-size: 14px; }
+    }
+  </style>
+</head>
+<body>
+
+<!-- ── HEADER ──────────────────────────────────────────────── -->
+<header>
+  <div class="logo-area">
+    <div class="shield-icon">🛡️</div>
+    <div>
+      <h1>AI CYBERSHIELD</h1>
+      <div class="subtitle">Real-Time Threat Detection &amp; Response System</div>
+    </div>
+  </div>
+  <div class="status-bar">
+    <div class="live-dot"></div>
+    <span style="color:var(--accent-green);font-family:var(--font-mono);font-size:12px;">SYSTEM ONLINE</span>
+    <span id="clock">--:--:--</span>
+  </div>
+</header>
+
+<!-- ── MAIN ────────────────────────────────────────────────── -->
+<main>
+
+  <!-- STAT CARDS -->
+  <div class="stats-row">
+    <div class="stat-card cyan">
+      <div class="stat-label">Total Events</div>
+      <div class="stat-value" id="stat-total">0</div>
+      <div class="stat-sub">requests analysed</div>
+    </div>
+    <div class="stat-card green">
+      <div class="stat-label">Normal Traffic</div>
+      <div class="stat-value" id="stat-normal">0</div>
+      <div class="stat-sub">allowed requests</div>
+    </div>
+    <div class="stat-card red">
+      <div class="stat-label">Attacks Blocked</div>
+      <div class="stat-value" id="stat-attacks">0</div>
+      <div class="stat-sub">threats neutralised</div>
+    </div>
+    <div class="stat-card amber">
+      <div class="stat-label">Blocked IPs</div>
+      <div class="stat-value" id="stat-ips">0</div>
+      <div class="stat-sub">on blacklist</div>
+    </div>
+  </div>
+
+  <!-- DETECT PANEL -->
+  <div class="panel" id="detect-panel">
+    <div class="panel-header">
+      <span class="panel-title">⚡ THREAT ANALYSER</span>
+      <span class="panel-badge">ML + GenAI</span>
+    </div>
+    <div class="panel-body">
+      <div class="field-group">
+        <div class="field">
+          <label>Source IP Address</label>
+          <input type="text" id="ip" placeholder="e.g. 203.0.113.42" value="192.168.1.100" />
+        </div>
+        <div class="field">
+          <label>IP Type</label>
+          <select id="ip_type">
+            <option value="0">0 — Known / Trusted</option>
+            <option value="1" selected>1 — Unknown / Suspicious</option>
+          </select>
+        </div>
+        <div class="field">
+          <label>Login Attempts</label>
+          <input type="number" id="login_attempts" placeholder="e.g. 12" value="12" min="0" />
+        </div>
+        <div class="field">
+          <label>Request Rate (req/s)</label>
+          <input type="number" id="request_rate" placeholder="e.g. 75" value="75" min="0" step="0.1" />
+        </div>
+      </div>
+
+      <button class="btn-detect" id="btn-detect" onclick="analyse()">
+        ▶ ANALYSE THREAT
+      </button>
+
+      <div id="result-box">
+        <div class="result-badge" id="result-badge"></div>
+        <div class="result-detail" id="result-detail"></div>
+        <div class="result-alert" id="result-alert"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- LIVE LOG PANEL -->
+  <div class="panel" id="log-panel">
+    <div class="panel-header">
+      <span class="panel-title">📡 LIVE EVENT LOG</span>
+      <button class="btn-unblock" onclick="refreshLogs()">REFRESH</button>
+    </div>
+    <div class="panel-body" style="padding:12px;">
+      <div id="log-list">
+        <div class="log-empty">No events yet. Submit a request to begin.</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- BLACKLIST TABLE -->
+  <div class="panel" id="blacklist-panel">
+    <div class="panel-header">
+      <span class="panel-title">🚫 BLACKLISTED IPs</span>
+      <button class="btn-unblock" onclick="refreshBlacklist()">REFRESH</button>
+    </div>
+    <div class="panel-body" style="padding:0;">
+      <div id="blacklist-container">
+        <div id="blacklist-empty" style="padding:24px;">No IPs blocked yet.</div>
+      </div>
+    </div>
+  </div>
+
+</main>
+
+<!-- ── JAVASCRIPT ───────────────────────────────────────────── -->
+<script>
+  // ── Clock ──────────────────────────────────────────────────────
+  function updateClock() {
+    document.getElementById("clock").textContent =
+      new Date().toLocaleTimeString("en-GB");
+  }
+  setInterval(updateClock, 1000);
+  updateClock();
+
+  // ── ANALYSE: POST /detect ───────────────────────────────────────
+  async function analyse() {
+    const btn = document.getElementById("btn-detect");
+    const resultBox = document.getElementById("result-box");
+    resultBox.style.display = "none";
+
+    // Read form values
+    const ip             = document.getElementById("ip").value.trim() || "Unknown";
+    const login_attempts = parseFloat(document.getElementById("login_attempts").value);
+    const request_rate   = parseFloat(document.getElementById("request_rate").value);
+    const ip_type        = parseInt(document.getElementById("ip_type").value);
+
+    if (isNaN(login_attempts) || isNaN(request_rate)) {
+      alert("Please fill in all numeric fields.");
+      return;
+    }
+
+    btn.classList.add("loading");
+    btn.textContent = "ANALYSING...";
+
+    try {
+      const res  = await fetch("/detect", {
+        method:  "POST",
+        headers: { "Content-Type": "application/json" },
+        body:    JSON.stringify({ ip, login_attempts, request_rate, ip_type })
+      });
+      const data = await res.json();
+
+      // Display result
+      showResult(data);
+      refreshStats();
+      refreshLogs();
+      refreshBlacklist();
+
+    } catch (err) {
+      alert("Error: " + err.message + "\n\nMake sure server.js is running.");
+    } finally {
+      btn.classList.remove("loading");
+      btn.textContent = "▶ ANALYSE THREAT";
+    }
+  }
+
+  // ── Show result in UI ───────────────────────────────────────────
+  function showResult(data) {
+    const box    = document.getElementById("result-box");
+    const badge  = document.getElementById("result-badge");
+    const detail = document.getElementById("result-detail");
+    const alert_ = document.getElementById("result-alert");
+
+    const isAttack = data.prediction?.label === "ATTACK" ||
+                     data.status === "BLOCKED";
+
+    box.style.display = "block";
+    box.className      = isAttack ? "attack" : "normal";
+
+    if (isAttack) {
+      badge.className  = "result-badge attack";
+      badge.textContent = `🚨 ATTACK DETECTED — ${data.alert?.threatType || "BLOCKED"}`;
+      detail.innerHTML =
+        `Confidence: <b style="color:var(--accent-red)">${data.prediction?.confidence || "—"}%</b> &nbsp;|&nbsp; ` +
+        `IP: <b>${data.ip}</b> &nbsp;|&nbsp; ` +
+        `Action: <b style="color:var(--accent-red)">${data.action?.action || "BLOCKED"}</b>`;
+      alert_.className  = "result-alert attack";
+      alert_.textContent = data.alert?.message || data.message || "";
+    } else {
+      badge.className  = "result-badge normal";
+      badge.textContent = `✅ TRAFFIC NORMAL`;
+      detail.innerHTML =
+        `Confidence: <b style="color:var(--accent-green)">${data.prediction?.confidence || "—"}%</b> &nbsp;|&nbsp; ` +
+        `IP: <b>${data.ip}</b> &nbsp;|&nbsp; ` +
+        `Action: <b style="color:var(--accent-green)">ALLOWED</b>`;
+      alert_.className  = "result-alert normal";
+      alert_.textContent = data.alert?.message || "";
+    }
+  }
+
+  // ── Refresh Stats ───────────────────────────────────────────────
+  async function refreshStats() {
+    try {
+      const res  = await fetch("/stats");
+      const data = await res.json();
+      document.getElementById("stat-total").textContent   = data.totalEvents   || 0;
+      document.getElementById("stat-normal").textContent  = data.normalEvents  || 0;
+      document.getElementById("stat-attacks").textContent = data.attackEvents  || 0;
+      document.getElementById("stat-ips").textContent     = data.blockedIPCount|| 0;
+    } catch (e) { /* server not running */ }
+  }
+
+  // ── Refresh Logs ────────────────────────────────────────────────
+  async function refreshLogs() {
+    try {
+      const res  = await fetch("/logs?limit=30");
+      const data = await res.json();
+      const list = document.getElementById("log-list");
+
+      if (!data.logs || data.logs.length === 0) {
+        list.innerHTML = '<div class="log-empty">No events yet.</div>';
+        return;
+      }
+
+      list.innerHTML = data.logs.map(e => {
+        const time = new Date(e.timestamp).toLocaleTimeString("en-GB");
+        return `
+          <div class="log-entry ${e.action}">
+            <span class="log-action">${e.action}</span>
+            <div class="log-text">
+              <span class="log-ip">${e.ip}</span>
+              ${e.threatType ? ` — ${e.threatType}` : ""}
+              ${e.confidence ? ` (${e.confidence}%)` : ""}
+              <br/><span class="log-time">${time}</span>
+            </div>
+          </div>`;
+      }).join("");
+    } catch (e) { /* server not running */ }
+  }
+
+  // ── Refresh Blacklist ───────────────────────────────────────────
+  async function refreshBlacklist() {
+    try {
+      const res  = await fetch("/blacklist");
+      const data = await res.json();
+      const container = document.getElementById("blacklist-container");
+
+      if (!data.blacklist || data.blacklist.length === 0) {
+        container.innerHTML = '<div id="blacklist-empty" style="padding:24px;text-align:center;font-family:var(--font-mono);font-size:12px;color:var(--text-dim)">No IPs blocked yet.</div>';
+        return;
+      }
+
+      const rows = data.blacklist.map(entry => `
+        <tr>
+          <td style="color:var(--accent-red);font-weight:bold">${entry.ip}</td>
+          <td>${entry.reason}</td>
+          <td><span class="severity-badge ${entry.severity}">${entry.severity}</span></td>
+          <td>${entry.confidence ? entry.confidence + "%" : "—"}</td>
+          <td style="color:var(--text-dim)">${new Date(entry.blockedAt).toLocaleString()}</td>
+          <td>
+            <button class="btn-unblock" onclick="unblock('${entry.ip}')">UNBLOCK</button>
+          </td>
+        </tr>`).join("");
+
+      container.innerHTML = `
+        <table>
+          <thead>
+            <tr>
+              <th>IP Address</th>
+              <th>Reason</th>
+              <th>Severity</th>
+              <th>Confidence</th>
+              <th>Blocked At</th>
+              <th>Action</th>
+            </tr>
+          </thead>
+          <tbody>${rows}</tbody>
+        </table>`;
+    } catch (e) { /* server not running */ }
+  }
+
+  // ── Unblock IP ──────────────────────────────────────────────────
+  async function unblock(ip) {
+    if (!confirm(`Unblock ${ip}?`)) return;
+    try {
+      const res  = await fetch("/unblock", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ ip })
+      });
+      const data = await res.json();
+      alert(data.message);
+      refreshBlacklist();
+      refreshStats();
+    } catch (e) {}
+  }
+
+  // ── Initial load ────────────────────────────────────────────────
+  refreshStats();
+  refreshLogs();
+  refreshBlacklist();
+
+  // Auto-refresh every 5 seconds
+  setInterval(() => {
+    refreshStats();
+    refreshLogs();
+    refreshBlacklist();
+  }, 5000);
+</script>
+</body>
+</html>
